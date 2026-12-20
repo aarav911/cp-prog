@@ -1,0 +1,1 @@
+Copy-Item ".\cprog.exe" "C:\Users\aarav\cli-utils\cprog.exe" -Force
