@@ -1,3 +1,4 @@
+1. Automatically create repos for each list, and push to github, upon completion... for that sweet sweet green in the heatmap.
 2. Audit mechanism, internal state, graph implementation, operation. 
 3. custom FSRS implementation.
 
