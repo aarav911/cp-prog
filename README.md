@@ -1,45 +1,82 @@
 # cprog
 
-`cprog` is a Windows command-line workspace for competitive programming practice.
-It organizes problem sets, source files, solved problems, and unsolved problems.
+`cprog` is a Windows command-line workspace for competitive programming. It
+organizes solutions into problem sets, creates a coding workspace from a shared
+template, tracks solved and unsolved problems, optionally opens Obsidian notes,
+and helps review the oldest indexed problems.
+
+See [V1_SPEC.md](./V1_SPEC.md) for the full v1 behavior, data layout, and
+limitations.
+
+## Requirements
+
+- Windows
+- A C++17 compiler such as MinGW `g++`
+- Visual Studio Code's `code` command in `PATH`
+- Obsidian, if using notes
+
+The archive, template, workspace, and notes paths are configured in
+`src/commands.hpp`. Update these paths for your machine before building.
 
 ## Build
 
+From the repository root:
+
 ```powershell
-g++ -std=c++17 src/main.cpp src/commands.cpp -o cprog.exe
+g++ -std=c++17 src/main.cpp src/commands.cpp src/obsidian.cpp src/review.cpp -o cprog.exe
 ```
 
-## Usage
+## Commands
 
 ```text
-cprog help
+cprog help [command]
 cprog list
-cprog new-set contests
-cprog start-set contests
-cprog list-problems contests
-cprog edit-template
+cprog new-set <set-name>
+cprog delete-set <set-name>
+cprog start-set <set-name>
+cprog list-problems <set-name>
+cprog review [set-name]
 cprog archive-dir
-cprog delete-set contests
+cprog edit-template
 ```
 
-Inside `cprog start-set <name>`:
+`cprog review` reviews across all sets; `cprog review <set-name>` limits review
+to one set. Deleting a set is permanent and requires confirmation.
+
+## Workspace commands
+
+Run `cprog start-set <set-name>`, then use:
 
 ```text
 new <problem-name>
+new -n <problem-name>
+new --notes <problem-name>
 resume <problem-name>
-solved
-save
-discard
 current
+open-note
+save
+solved
+discard
 help
 quit
 ```
 
-## Workspace commands
+- `new` starts from the template without opening a note.
+- `new -n` / `new --notes` also creates and opens the problem's Obsidian note.
+- `save` archives the source as unsolved; `solved` archives it as solved.
+- `discard` removes the active workspace files without archiving them.
 
-- `new-set <name>` creates a problem set.
-- `start-set <name>` opens an interactive workspace.
-- `list-problems <name>` lists solved and unsolved problems.
-- `edit-template` opens the template folder in VS Code.
-- `archive-dir` opens the archive folder in Explorer.
-- `delete-set <name>` deletes a problem set and its saved solutions.
+## Review commands
+
+Within either review mode:
+
+```text
+open
+next
+complete
+quit
+```
+
+`open` loads the oldest indexed problem. `next` or `complete` updates the active
+problem's review timestamp; `next` reports the next candidate, while `complete`
+clears the workspace and waits for another `next` or `quit`.

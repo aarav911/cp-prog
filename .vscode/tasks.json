@@ -1,0 +1,32 @@
+{
+    "tasks": [
+        {
+            "type": "cppbuild",
+            "label": "C/C++: build cprog",
+            "command": "g++",
+            "args": [
+                "-fdiagnostics-color=always",
+                "-g",
+                "-std=c++17",
+                "${workspaceFolder}\\src\\main.cpp",
+                "${workspaceFolder}\\src\\commands.cpp",
+                "${workspaceFolder}\\src\\obsidian.cpp",
+                "${workspaceFolder}\\src\\review.cpp",
+                "-o",
+                "${workspaceFolder}\\cprog.exe"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "detail": "Builds all cprog source files as a C++17 application."
+        }
+    ],
+    "version": "2.0.0"
+}
