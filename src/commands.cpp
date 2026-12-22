@@ -52,6 +52,189 @@ std::string quoteWindowsArgument(const std::string& value)
     return quoted;
 }
 
+bool captureCommandOutput(const std::string& command,
+                          std::string& output,
+                          int& status)
+{
+    const auto capturePath =
+        std::filesystem::temp_directory_path() /
+        ("cprog-command-" +
+         std::to_string(std::chrono::steady_clock::now()
+                            .time_since_epoch()
+                            .count()) +
+         ".txt");
+    const std::string capturedCommand =
+        command + " > " + quoteWindowsArgument(capturePath.string()) +
+        " 2>&1";
+    status = std::system(capturedCommand.c_str());
+
+    std::ifstream capturedOutput(capturePath, std::ios::binary);
+    if (!capturedOutput.is_open()) {
+        std::error_code removeError;
+        std::filesystem::remove(capturePath, removeError);
+        std::cerr << "Could not capture command output.\n";
+        return false;
+    }
+
+    std::ostringstream outputStream;
+    outputStream << capturedOutput.rdbuf();
+    const bool readSucceeded = !capturedOutput.bad();
+    capturedOutput.close();
+    std::error_code removeError;
+    std::filesystem::remove(capturePath, removeError);
+
+    if (!readSucceeded) {
+        std::cerr << "Could not read captured command output.\n";
+        return false;
+    }
+    output = outputStream.str();
+    return true;
+}
+
+bool runCommand(const std::string& command, const std::string& action)
+{
+    std::string output;
+    int status = 0;
+    if (!captureCommandOutput(command, output, status)) {
+        return false;
+    }
+    if (status != 0) {
+        std::cerr << "Could not " << action << " (Git exit status "
+                  << status << ").\n";
+        if (!output.empty()) {
+            std::cerr << output;
+            if (output.back() != '\n') {
+                std::cerr << '\n';
+            }
+        }
+        return false;
+    }
+    if (!output.empty()) {
+        std::cout << output;
+    }
+    return true;
+}
+
+bool runGitCommand(const std::filesystem::path& repository,
+                   const std::string& arguments,
+                   const std::string& action)
+{
+    const std::string command =
+        "git -C " + quoteWindowsArgument(repository.string()) + " " + arguments;
+    return runCommand(command, action);
+}
+
+std::string normalizeRemoteUrl(std::string url)
+{
+    while (!url.empty() &&
+           std::isspace(static_cast<unsigned char>(url.back()))) {
+        url.pop_back();
+    }
+    std::transform(url.begin(), url.end(), url.begin(),
+                   [](unsigned char character) {
+                       return static_cast<char>(std::tolower(character));
+                   });
+    while (!url.empty() && url.back() == '/') {
+        url.pop_back();
+    }
+    if (url.size() >= 4 &&
+        url.compare(url.size() - 4, 4, ".git") == 0) {
+        url.resize(url.size() - 4);
+    }
+    return url;
+}
+
+bool hasExpectedGitRemote(const std::filesystem::path& repository)
+{
+    const std::string command =
+        "git -C " + quoteWindowsArgument(repository.string()) +
+        " remote get-url origin";
+    std::string remoteUrl;
+    int status = 0;
+    if (!captureCommandOutput(command, remoteUrl, status)) {
+        return false;
+    }
+    if (status != 0) {
+        std::cerr << "Could not read the origin remote for "
+                  << repository << " (Git exit status " << status << ").\n"
+                  << remoteUrl;
+        if (!remoteUrl.empty() && remoteUrl.back() != '\n') {
+            std::cerr << '\n';
+        }
+        return false;
+    }
+    if (normalizeRemoteUrl(remoteUrl) !=
+        normalizeRemoteUrl(cpSolutionsRepoUrl)) {
+        std::cerr << "The origin remote for " << repository
+                  << " is not " << cpSolutionsRepoUrl << ".\n";
+        return false;
+    }
+    return true;
+}
+
+bool publishSolvedSolution(const std::string& setName,
+                           const std::filesystem::path& archivedSolution)
+{
+    if (!std::filesystem::exists(cpSolutionsRepoDir)) {
+        std::filesystem::create_directories(cpSolutionsRepoDir.parent_path());
+        const std::string cloneCommand =
+            "git clone " + quoteWindowsArgument(cpSolutionsRepoUrl) + " " +
+            quoteWindowsArgument(cpSolutionsRepoDir.string());
+        if (!runCommand(cloneCommand,
+                        "clone solutions repository " + cpSolutionsRepoUrl)) {
+            return false;
+        }
+    }
+
+    if (!std::filesystem::is_directory(cpSolutionsRepoDir) ||
+        !std::filesystem::exists(cpSolutionsRepoDir / ".git")) {
+        std::cerr << "The solutions repository directory is not a Git "
+                     "working tree: "
+                  << cpSolutionsRepoDir << "\n";
+        return false;
+    }
+    if (!hasExpectedGitRemote(cpSolutionsRepoDir)) {
+        return false;
+    }
+
+    const std::filesystem::path relativeSolution =
+        std::filesystem::path(setName) / archivedSolution.filename();
+    const std::filesystem::path remoteSolution =
+        cpSolutionsRepoDir / relativeSolution;
+    std::filesystem::create_directories(remoteSolution.parent_path());
+    std::filesystem::copy_file(
+        archivedSolution, remoteSolution,
+        std::filesystem::copy_options::overwrite_existing);
+
+    const std::string solutionPath =
+        quoteWindowsArgument(relativeSolution.string());
+    if (!runGitCommand(cpSolutionsRepoDir,
+                       "add -- " + solutionPath,
+                       "stage the solved solution")) {
+        return false;
+    }
+
+    const std::string diffCommand =
+        "git -C " + quoteWindowsArgument(cpSolutionsRepoDir.string()) +
+        " diff --cached --quiet -- " + solutionPath;
+    const int diffStatus = std::system(diffCommand.c_str());
+    if (diffStatus == 1 &&
+        !runGitCommand(cpSolutionsRepoDir,
+                       "commit -m \"Add solved solution\" -- " + solutionPath,
+                       "commit the solved solution")) {
+        return false;
+    }
+    if (diffStatus != 0 && diffStatus != 1) {
+        std::cerr << "Could not check staged changes in "
+                  << cpSolutionsRepoDir << ".\n";
+        return false;
+    }
+
+    return runGitCommand(cpSolutionsRepoDir,
+                         "push origin HEAD",
+                         "push the solved solution to GitHub");
+}
+
 bool launchApplication(const std::string& command, const std::string& appName)
 {
     if (std::system(command.c_str()) == 0) {
@@ -127,7 +310,7 @@ void printWorkspaceHelp()
         << "  solved                      Archive the active problem as solved\n"
         << "  discard                     Clear the active workspace without saving\n"
         << "  help                        Show this command list\n"
-        << "  quit / exit                 Leave the workspace\n";
+        << "  quit / exit                 Save, solve, discard, or cancel before leaving\n";
 }
 
 bool archiveCurrentProblem(const std::string& setName,
@@ -145,11 +328,19 @@ bool archiveCurrentProblem(const std::string& setName,
     std::filesystem::copy_file(
         source, destination, std::filesystem::copy_options::overwrite_existing);
 
+    if (solved && !publishSolvedSolution(setName, destination)) {
+        std::cerr << "The solution was archived locally but not marked solved. "
+                     "The active problem remains open; retry 'solved' after "
+                     "fixing the GitHub publishing issue.\n";
+        return false;
+    }
+
     const std::string indexName =
         solved ? "solvedProblems.txt" : "unsolvedProblems.txt";
     if (!appendIndexEntry(archiveDir / setName / indexName, problemName)) {
-        std::cerr << "The solution was copied to the archive, but its index "
-                     "entry could not be written.\n";
+        std::cerr << "The solution was copied to the archive"
+                  << (solved ? " and pushed to GitHub" : "")
+                  << ", but its index entry could not be written.\n";
         return false;
     }
 
@@ -475,8 +666,14 @@ bool start(const std::string& rawSetName)
     while (true) {
         std::cout << setName << " >> ";
         if (!std::getline(std::cin, input)) {
-            std::cout << "\nLeaving workspace. Any active files remain in "
-                         "the workspace directory.\n";
+            clearDirectory(codeDir);
+            if (!currentProblem.empty()) {
+                std::cout << "\nInput ended; discarded '" << currentProblem
+                          << "' and cleared the workspace. Leaving workspace.\n";
+            } else {
+                std::cout << "\nInput ended; cleared the workspace. "
+                             "Leaving workspace.\n";
+            }
             break;
         }
 
@@ -489,25 +686,53 @@ bool start(const std::string& rawSetName)
 
         if (command == "quit" || command == "exit") {
             if (currentProblem.empty()) {
+                clearDirectory(codeDir);
                 std::cout << "Left workspace.\n";
                 break;
             }
 
-            std::cout << "Discard active problem '" << currentProblem
-                      << "' and leave? [y/N]: ";
-            std::string answer;
-            if (!std::getline(std::cin, answer)) {
-                std::cout << "\nLeaving without clearing the active files.\n";
+            std::cout << "Active problem: " << currentProblem << "\n"
+                      << "Choose [s]ave unsolved, mark [v] solved, "
+                         "[d]iscard, or [c]ancel: ";
+            std::string exitChoice;
+            if (!std::getline(std::cin, exitChoice)) {
+                clearDirectory(codeDir);
+                std::cout << "\nInput ended; discarded '" << currentProblem
+                          << "' and cleared the workspace. Leaving workspace.\n";
                 break;
             }
-            if (answer == "y" || answer == "Y") {
+            if (exitChoice == "s" || exitChoice == "S" ||
+                exitChoice == "save") {
+                if (archiveCurrentProblem(setName, currentProblem, false)) {
+                    currentProblem.clear();
+                    std::cout << "Left workspace.\n";
+                    break;
+                }
+                continue;
+            }
+            if (exitChoice == "v" || exitChoice == "V" ||
+                exitChoice == "solved") {
+                if (archiveCurrentProblem(setName, currentProblem, true)) {
+                    currentProblem.clear();
+                    std::cout << "Left workspace.\n";
+                    break;
+                }
+                continue;
+            }
+            if (exitChoice == "d" || exitChoice == "D" ||
+                exitChoice == "discard") {
                 clearDirectory(codeDir);
                 std::cout << "Discarded '" << currentProblem
                           << "'. Left workspace.\n";
                 break;
             }
-            std::cout << "Kept active problem. Use save, solved, or discard "
-                         "before leaving.\n";
+            if (exitChoice == "c" || exitChoice == "C" ||
+                exitChoice == "cancel") {
+                std::cout << "Kept active problem. Returning to workspace.\n";
+                continue;
+            }
+            std::cout << "Unknown choice. Enter save, solved, discard, or "
+                         "cancel.\n";
             continue;
         }
 

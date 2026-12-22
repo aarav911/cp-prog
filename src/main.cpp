@@ -55,7 +55,7 @@ int main(int argc, char* argv[])
                 return 1;
             }
             if (!newProblemSetObsidian(sanitizeFilename(argv[2]))) {
-                std::cerr << "The problem set was created, but its Obsidian index "
+                std::cerr << "The problem set was created, but its Obsidian note "
                              "could not be updated.\n";
                 return 1;
             }

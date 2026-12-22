@@ -25,6 +25,8 @@ versions are called out explicitly.
   - `code` to open workspaces and the template in Visual Studio Code.
   - Windows Explorer to open the archive.
   - Obsidian URI handling for optional notes.
+  - Git, configured with a GitHub-associated author email and push access to
+    `aarav911/Cp-solutions`, to publish solved solutions.
 - **Obsidian vault:** the URI currently targets a vault named
   `Competitive Programming`.
 
@@ -62,6 +64,11 @@ The two index files contain one record per line:
 - A saved-as-solved problem is appended to `solvedProblems.txt`.
 - A saved-for-later problem is appended to `unsolvedProblems.txt`.
 - The corresponding `.cpp` solution is stored in the same set directory.
+- A solved `.cpp` solution is also committed and pushed to the remote
+  `aarav911/Cp-solutions` repository, under a directory named for its set.
+  The local clone path is configured as `cpSolutionsRepoDir` in
+  `src/commands.hpp`; it is cloned automatically the first time a problem is
+  solved. Index files and unsolved solutions are not published.
 - Review operations update the timestamp in the relevant index entry.
 - `list-problems` displays both indexes.
 
@@ -150,9 +157,9 @@ The set must already exist. Commands are entered at the `>>` prompt.
 | `current` | Displays the active problem, if any. |
 | `open-note` | Creates or opens an Obsidian note for the active problem. |
 | `save` | Copies the active `.cpp` file into the set archive, appends an entry to `unsolvedProblems.txt`, and clears the active workspace. |
-| `solved` | Copies the active `.cpp` file into the set archive, appends an entry to `solvedProblems.txt`, and clears the active workspace. |
+| `solved` | Copies the active `.cpp` file into the set archive, commits and pushes it to the matching set folder in `aarav911/Cp-solutions`, appends an entry to `solvedProblems.txt`, and clears the active workspace. If publishing fails, the active problem remains open for retry and is not indexed as solved. |
 | `discard` | Clears the active workspace without archiving it. |
-| `quit` / `exit` | Leaves the workspace. If a problem is active, prompts before discarding it and exiting. |
+| `quit` / `exit` | If a problem is active, prompts to save it as unsolved, mark it solved, discard it, or cancel. Save and solved leave only when archiving succeeds. If input ends, clears the workspace and discards any active problem because confirmation is no longer possible. |
 
 Only one problem may be active at a time. The user must save, solve, or discard
 the active problem before starting another. `resume` loads a saved source file
@@ -198,10 +205,11 @@ V1 should provide a simple and predictable local workflow:
 5. Make notes optional and create/open them only when requested.
 6. Select the oldest indexed problem either within one set or across all sets,
    and refresh its timestamp when the user confirms review completion.
-7. Report missing sets or templates and report failures to launch supported
-   external applications where those conditions are checked.
+7. Report missing sets or templates, report failures to launch supported
+   external applications where those conditions are checked, and report
+   failures to publish solved solutions without marking them solved.
 
-V1 does not sync data to a remote service. The archive and notes are local.
+The archive and notes remain local; v1 publishes solved source files only.
 
 ## 8. Out of scope and future versions
 
@@ -215,9 +223,8 @@ future-version work, not requirements of the v1 contract:
    strategy, not a spaced-repetition algorithm.
 
 Other ideas present in source comments but not implemented as v1 commands or
-guarantees include statistics, automatic GitHub pushes, closing VS Code or
-Obsidian when a problem is archived, and a broader Obsidian synchronization
-system.
+guarantees include statistics, closing VS Code or Obsidian when a problem is
+archived, and a broader Obsidian synchronization system.
 
 ## 9. Known v1 limitations
 

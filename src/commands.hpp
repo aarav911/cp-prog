@@ -13,6 +13,10 @@ inline const std::filesystem::path codeDir =
     "C:\\Users\\aarav\\Code\\cp";
 inline const std::filesystem::path noteDir =
     "C:\\Users\\aarav\\_Desktop\\Competitive Programming\\note-dir";
+inline const std::filesystem::path cpSolutionsRepoDir =
+    "C:\\Users\\aarav\\Code\\Cp-solutions";
+inline const std::string cpSolutionsRepoUrl =
+    "https://github.com/aarav911/Cp-solutions.git";
 
 std::string sanitizeFilename(std::string name);
 void help(const std::string& topic = "");

@@ -12,11 +12,14 @@ limitations.
 
 - Windows
 - A C++17 compiler such as MinGW `g++`
+- Git in `PATH`, configured with a GitHub-associated author email and push
+  access to `aarav911/Cp-solutions`
 - Visual Studio Code's `code` command in `PATH`
 - Obsidian, if using notes
 
-The archive, template, workspace, and notes paths are configured in
-`src/commands.hpp`. Update these paths for your machine before building.
+The archive, template, workspace, notes, and solutions-repository paths are
+configured in `src/commands.hpp`. Update these paths for your machine before
+building.
 
 ## Build
 
@@ -64,6 +67,13 @@ quit
 - `new` starts from the template without opening a note.
 - `new -n` / `new --notes` also creates and opens the problem's Obsidian note.
 - `save` archives the source as unsolved; `solved` archives it as solved.
+- `solved` also copies the `.cpp` file into the matching problem-set folder in
+  `aarav911/Cp-solutions`, commits it, and pushes to GitHub. The repository is
+  cloned into the configured solutions-repository path the first time. If
+  publishing fails, the problem stays active so `solved` can be retried.
+- `quit` with an active problem asks whether to save it, mark it solved,
+  discard it, or cancel. End-of-input clears the workspace and discards any
+  active problem because confirmation is no longer possible.
 - `discard` removes the active workspace files without archiving them.
 
 ## Review commands
