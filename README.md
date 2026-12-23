@@ -26,7 +26,8 @@ building.
 From the repository root:
 
 ```powershell
-g++ -std=c++17 src/main.cpp src/commands.cpp src/obsidian.cpp src/review.cpp -o cprog.exe
+g++ -std=c++17 src/main.cpp src/commands.cpp src/obsidian.cpp `
+  src/problem_reference.cpp src/review.cpp -o cprog.exe
 ```
 
 ## Commands
@@ -66,6 +67,10 @@ quit
 
 - `new` starts from the template without opening a note.
 - `new -n` / `new --notes` also creates and opens the problem's Obsidian note.
+- Every new problem requires a URL or other text describing where to find it.
+  The reference is stored beside the archived solution and shown by `current`,
+  `resume`, and review when a problem is opened. Older archived problems prompt
+  for a reference the first time they are resumed or reviewed.
 - `save` archives the source as unsolved; `solved` archives it as solved.
 - `solved` also copies the `.cpp` file into the matching problem-set folder in
   `aarav911/Cp-solutions`, commits it, and pushes to GitHub. The repository is

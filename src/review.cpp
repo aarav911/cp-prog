@@ -2,6 +2,7 @@
 
 #include "commands.hpp"
 #include "obsidian.hpp"
+#include "problem_reference.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -274,6 +275,11 @@ bool openProblem(const ProblemReference& problem)
         return false;
     }
 
+    std::string problemReference;
+    if (!ensureProblemReference(problem.setName, problem.problemName,
+                                problemReference)) {
+        return false;
+    }
     std::filesystem::create_directories(codeDir);
     clearCodeDir();
     std::filesystem::copy_file(
@@ -295,7 +301,8 @@ bool openProblem(const ProblemReference& problem)
         std::cerr << "The source is ready, but the Obsidian note could not be opened.\n";
     }
     std::cout << "Reviewing " << problem.problemName
-              << " [" << problem.setName << "].\n";
+              << " [" << problem.setName << "].\n"
+              << "Problem reference: " << problemReference << "\n";
     return true;
 }
 
@@ -380,11 +387,18 @@ bool runReviewSession(bool allSets, const std::string& setName)
             if (nextProblem.problemName.empty()) {
                 std::cout << "No indexed problems are available to review.\n";
             } else {
+                std::string problemReference;
+                if (!ensureProblemReference(nextProblem.setName,
+                                            nextProblem.problemName,
+                                            problemReference)) {
+                    continue;
+                }
                 std::cout << "Next: " << nextProblem.problemName;
                 if (allSets) {
                     std::cout << " [" << nextProblem.setName << "]";
                 }
-                std::cout << ". Type 'open' to load it.\n";
+                std::cout << ".\nProblem reference: " << problemReference
+                          << "\nType 'open' to load it.\n";
             }
             continue;
         }

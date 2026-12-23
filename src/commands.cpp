@@ -1,5 +1,6 @@
 #include "commands.hpp"
 #include "obsidian.hpp"
+#include "problem_reference.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -300,11 +301,11 @@ void printWorkspaceHelp()
 {
     std::cout
         << "Workspace commands:\n"
-        << "  new <problem-name>          Start a problem without notes\n"
-        << "  new -n <problem-name>       Start a problem and open its Obsidian note\n"
+        << "  new <problem-name>          Start without notes (reference required)\n"
+        << "  new -n <problem-name>       Start with note (reference required)\n"
         << "  new --notes <problem-name>  Alias for new -n\n"
         << "  resume <problem-name>       Reopen an archived solution\n"
-        << "  current                     Show the active problem\n"
+        << "  current                     Show the active problem and its reference\n"
         << "  open-note                   Open a note for the active problem\n"
         << "  save                        Archive the active problem as unsolved\n"
         << "  solved                      Archive the active problem as solved\n"
@@ -315,6 +316,7 @@ void printWorkspaceHelp()
 
 bool archiveCurrentProblem(const std::string& setName,
                            const std::string& problemName,
+                           const std::string& problemReference,
                            bool solved)
 {
     const std::filesystem::path source = codeDir / (problemName + ".cpp");
@@ -327,6 +329,12 @@ bool archiveCurrentProblem(const std::string& setName,
 
     std::filesystem::copy_file(
         source, destination, std::filesystem::copy_options::overwrite_existing);
+
+    if (!saveProblemReference(setName, problemName, problemReference)) {
+        std::cerr << "The solution was copied to the archive, but its problem "
+                     "reference could not be saved.\n";
+        return false;
+    }
 
     if (solved && !publishSolvedSolution(setName, destination)) {
         std::cerr << "The solution was archived locally but not marked solved. "
@@ -353,7 +361,8 @@ bool archiveCurrentProblem(const std::string& setName,
 void startNewProblem(const std::string& setName,
                      const std::string& problemName,
                      bool withNotes,
-                     std::string& currentProblem)
+                     std::string& currentProblem,
+                     std::string& currentReference)
 {
     if (!currentProblem.empty()) {
         std::cout << "A problem is already active: " << currentProblem << "\n"
@@ -367,19 +376,26 @@ void startNewProblem(const std::string& setName,
         return;
     }
 
+    std::string problemReference;
+    if (!promptProblemReference(problemName, problemReference)) {
+        return;
+    }
     copyTemplateToWorkspace(problemName);
     currentProblem = problemName;
+    currentReference = problemReference;
     launchApplication("code " + quoteWindowsArgument(codeDir.string()), "VS Code");
 
     if (withNotes) {
         createAndOpenProblemInObsidian(setName, problemName);
     }
-    std::cout << "Problem workspace ready: " << problemName << "\n";
+    std::cout << "Problem workspace ready: " << problemName << "\n"
+              << "Problem reference: " << currentReference << "\n";
 }
 
 void resumeProblem(const std::string& setName,
                    const std::string& problemName,
-                   std::string& currentProblem)
+                   std::string& currentProblem,
+                   std::string& currentReference)
 {
     if (!currentProblem.empty()) {
         std::cout << "A problem is already active: " << currentProblem << "\n"
@@ -400,6 +416,10 @@ void resumeProblem(const std::string& setName,
         return;
     }
 
+    std::string problemReference;
+    if (!ensureProblemReference(setName, problemName, problemReference)) {
+        return;
+    }
     clearDirectory(codeDir);
     std::filesystem::copy_file(
         solution, codeDir / solution.filename(),
@@ -414,8 +434,10 @@ void resumeProblem(const std::string& setName,
     }
 
     currentProblem = problemName;
+    currentReference = problemReference;
     launchApplication("code " + quoteWindowsArgument(codeDir.string()), "VS Code");
     std::cout << "Resumed: " << problemName << "\n";
+    std::cout << "Problem reference: " << currentReference << "\n";
 }
 
 }
@@ -659,6 +681,7 @@ bool start(const std::string& rawSetName)
     std::filesystem::create_directories(codeDir);
 
     std::string currentProblem;
+    std::string currentReference;
     std::cout << "Workspace: " << setName << "\n"
               << "Type 'help' to see commands, or 'quit' to leave.\n";
 
@@ -703,8 +726,10 @@ bool start(const std::string& rawSetName)
             }
             if (exitChoice == "s" || exitChoice == "S" ||
                 exitChoice == "save") {
-                if (archiveCurrentProblem(setName, currentProblem, false)) {
+                if (archiveCurrentProblem(setName, currentProblem,
+                                          currentReference, false)) {
                     currentProblem.clear();
+                    currentReference.clear();
                     std::cout << "Left workspace.\n";
                     break;
                 }
@@ -712,8 +737,10 @@ bool start(const std::string& rawSetName)
             }
             if (exitChoice == "v" || exitChoice == "V" ||
                 exitChoice == "solved") {
-                if (archiveCurrentProblem(setName, currentProblem, true)) {
+                if (archiveCurrentProblem(setName, currentProblem,
+                                          currentReference, true)) {
                     currentProblem.clear();
+                    currentReference.clear();
                     std::cout << "Left workspace.\n";
                     break;
                 }
@@ -766,7 +793,7 @@ bool start(const std::string& rawSetName)
             }
 
             startNewProblem(setName, sanitizeFilename(problemName), withNotes,
-                            currentProblem);
+                            currentProblem, currentReference);
             continue;
         }
 
@@ -782,7 +809,8 @@ bool start(const std::string& rawSetName)
                 problemName.compare(problemName.size() - 4, 4, ".cpp") == 0) {
                 problemName.resize(problemName.size() - 4);
             }
-            resumeProblem(setName, problemName, currentProblem);
+            resumeProblem(setName, problemName, currentProblem,
+                          currentReference);
             continue;
         }
 
@@ -791,6 +819,7 @@ bool start(const std::string& rawSetName)
                 std::cout << "No active problem.\n";
             } else {
                 std::cout << "Active problem: " << currentProblem << "\n";
+                std::cout << "Problem reference: " << currentReference << "\n";
             }
             continue;
         }
@@ -810,8 +839,10 @@ bool start(const std::string& rawSetName)
                 continue;
             }
             if (archiveCurrentProblem(setName, currentProblem,
-                                     command == "solved")) {
+                                      currentReference,
+                                      command == "solved")) {
                 currentProblem.clear();
+                currentReference.clear();
             }
             continue;
         }
@@ -824,6 +855,7 @@ bool start(const std::string& rawSetName)
             clearDirectory(codeDir);
             std::cout << "Discarded '" << currentProblem << "'.\n";
             currentProblem.clear();
+            currentReference.clear();
             continue;
         }
 

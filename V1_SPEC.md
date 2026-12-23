@@ -38,7 +38,8 @@ those constants when installing the program on another machine.
 Build all source files from the repository root:
 
 ```powershell
-g++ -std=c++17 src/main.cpp src/commands.cpp src/obsidian.cpp src/review.cpp -o cprog.exe
+g++ -std=c++17 src/main.cpp src/commands.cpp src/obsidian.cpp `
+  src/problem_reference.cpp src/review.cpp -o cprog.exe
 ```
 
 ## 3. Storage model
@@ -53,6 +54,7 @@ The archive root contains one directory per problem set:
     solvedProblems.txt
     unsolvedProblems.txt
     <problem-name>.cpp
+    <problem-name>.problem-reference.txt
 ```
 
 The two index files contain one record per line:
@@ -64,6 +66,10 @@ The two index files contain one record per line:
 - A saved-as-solved problem is appended to `solvedProblems.txt`.
 - A saved-for-later problem is appended to `unsolvedProblems.txt`.
 - The corresponding `.cpp` solution is stored in the same set directory.
+- Each saved problem has a `.problem-reference.txt` file containing its
+  required URL or other location text. New problems require a non-empty
+  reference before the workspace is created. Resuming or reviewing an older
+  problem without a reference prompts for one and saves it.
 - A solved `.cpp` solution is also committed and pushed to the remote
   `aarav911/Cp-solutions` repository, under a directory named for its set.
   The local clone path is configured as `cpSolutionsRepoDir` in
@@ -164,6 +170,11 @@ The set must already exist. Commands are entered at the `>>` prompt.
 Only one problem may be active at a time. The user must save, solve, or discard
 the active problem before starting another. `resume` loads a saved source file
 without changing its solved/unsolved index classification.
+Starting a new problem requires entering a non-empty URL or other text that
+identifies where to find the problem. The reference is shown by `current`,
+`resume`, and review when opening a problem, and is saved next to the solution
+when the problem is archived. Older archived problems are prompted for a
+reference the first time they are resumed or opened for review.
 
 ## 6. Review workflow
 

@@ -6,6 +6,7 @@ try {
         '.\src\main.cpp'
         '.\src\commands.cpp'
         '.\src\obsidian.cpp'
+        '.\src\problem_reference.cpp'
         '.\src\review.cpp'
     )
 
